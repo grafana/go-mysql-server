@@ -320,7 +320,8 @@ type Context struct {
 	// the original → token substitution so resolved-name attributes
 	// (rowexec spans) can be redacted with the same tokens as the
 	// parsed query.
-	redactionMapping *sqlredact.Mapping
+	redactionMapping  *sqlredact.Mapping
+	disableFileWrites bool
 }
 
 // ContextOption is a function to configure the context.
@@ -525,6 +526,23 @@ func (c *Context) RedactStringerForTrace(v fmt.Stringer) string {
 		return v.String()
 	}
 	return redactedFragmentMarker
+}
+
+// WithDisableFileWrites disables SELECT INTO OUTFILE and INTO DUMPFILE for this context.
+// When true, any attempt to write to a file will return ErrFileWritesDisabled.
+// Intended for embedded or sandboxed use (e.g. SQL expressions) where file writes are a security risk.
+func WithDisableFileWrites(disable bool) ContextOption {
+	return func(ctx *Context) {
+		ctx.disableFileWrites = disable
+	}
+}
+
+// DisableFileWrites returns whether file writes (INTO OUTFILE/DUMPFILE) are disabled for this context.
+func (c *Context) DisableFileWrites() bool {
+	if c == nil {
+		return false
+	}
+	return c.disableFileWrites
 }
 
 var ctxNowFunc = time.Now
