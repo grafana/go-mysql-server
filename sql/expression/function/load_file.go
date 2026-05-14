@@ -69,6 +69,11 @@ func (l *LoadFile) IsNullable(ctx *sql.Context) bool {
 
 // Eval implements sql.Expression. The planbuilder requires the FILE privilege for any query that calls LOAD_FILE.
 func (l *LoadFile) Eval(ctx *sql.Context, row sql.Row) (interface{}, error) {
+	// Check if file reads are disabled for this context
+	if ctx.DisableFileReads() {
+		return nil, sql.ErrFileReadsDisabled.New()
+	}
+
 	dir, err := ctx.Session.GetSessionVariable(ctx, "secure_file_priv")
 	if err != nil {
 		return "", err
