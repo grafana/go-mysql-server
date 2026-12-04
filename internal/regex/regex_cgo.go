@@ -29,3 +29,5 @@ const (
 func CreateRegex(stringBufferInBytes uint32) Regex {
 	return regex.CreateRegex(stringBufferInBytes)
 }
+
+const icuCompiledIn = true

@@ -1,4 +1,4 @@
-//go:build gms_pure_go
+//go:build !cgo || gms_pure_go
 
 package regex
 
@@ -41,8 +41,43 @@ const (
 )
 
 func CreateRegex(stringBufferInBytes uint32) Regex {
+	if !builtWithPureGoTag && !goFallbackAllowed.Load() {
+		return unavailableRegex{}
+	}
 	return &privateRegex{}
 }
+
+// ErrICURegexUnavailable is returned by every REGEXP function when the binary was built
+// without cgo (so without ICU) and the embedder has not opted in to the Go standard
+// library engine. Failing at query time, rather than silently changing semantics, keeps
+// accidental CGO_ENABLED=0 builds visible.
+var ErrICURegexUnavailable = errors.NewKind("REGEXP functions are unavailable: go-mysql-server was built without cgo, " +
+	"so the MySQL-compatible ICU engine is missing. Build with cgo and ICU4C, build with -tags gms_pure_go, " +
+	"or call sqle.AllowGoRegexWithoutCgo() to use Go's regexp package (no back-references or lookaround)")
+
+type unavailableRegex struct{}
+
+var _ Regex = unavailableRegex{}
+
+func (unavailableRegex) SetRegexString(context.Context, string, RegexFlags) error {
+	return ErrICURegexUnavailable.New()
+}
+func (unavailableRegex) SetMatchString(context.Context, string) error {
+	return ErrICURegexUnavailable.New()
+}
+func (unavailableRegex) IndexOf(context.Context, int, int, bool) (int, error) {
+	return 0, ErrICURegexUnavailable.New()
+}
+func (unavailableRegex) Matches(context.Context, int, int) (bool, error) {
+	return false, ErrICURegexUnavailable.New()
+}
+func (unavailableRegex) Replace(context.Context, string, int, int) (string, error) {
+	return "", ErrICURegexUnavailable.New()
+}
+func (unavailableRegex) Substring(context.Context, int, int) (string, bool, error) {
+	return "", false, ErrICURegexUnavailable.New()
+}
+func (unavailableRegex) Close() error { return nil }
 
 type privateRegex struct {
 	re   *regexp.Regexp
@@ -201,3 +236,5 @@ func (pr *privateRegex) Close() (err error) {
 	pr.locs = nil
 	return nil
 }
+
+const icuCompiledIn = false
