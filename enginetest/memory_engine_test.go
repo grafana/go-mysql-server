@@ -657,11 +657,11 @@ func TestLoadDataDisableFileReads(t *testing.T) {
 
 	wd, err := os.Getwd()
 	require.NoError(t, err)
-	require.NoError(t, sql.SystemVariables.AssignValues(map[string]interface{}{
+	ctx := enginetest.NewContext(harness)
+	require.NoError(t, ctx.SystemVariables().AssignValues(ctx, map[string]interface{}{
 		"secure_file_priv": wd,
 	}))
 
-	ctx := enginetest.NewContext(harness)
 	ctx.ApplyOpts(sql.WithDisableFileReads(true))
 	enginetest.RunQueryWithContext(t, engine, harness, ctx, "create table loadtable(pk int primary key)")
 	enginetest.AssertErrWithCtx(t, engine, harness, ctx, "LOAD DATA INFILE './testdata/test1.txt' INTO TABLE loadtable FIELDS ENCLOSED BY '\"'", nil, sql.ErrFileReadsDisabled)
